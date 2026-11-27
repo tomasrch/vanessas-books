@@ -8,6 +8,12 @@ A private web page for making children's coloring-book pages with your own chara
 2. **Make a page:** pick one or more trained characters and describe the scene in plain words,
    using their names. Each version comes back as a pure black-and-white US Letter page
    (8.5 × 11 in, 300 dpi) as PDF and PNG.
+3. **Books:** name a book, tick the 👍 Good pages that go in it and give each a page number
+   (ticking one gives it the next number; "Numerar 1, 2, 3…" closes gaps; duplicates are refused).
+   The choice saves itself. **Producir documento** downloads the book as Word (`.docx`), one picture
+   per page in page-number order, US Letter: coloring pages inside 0.5 in margins exactly as the PDF
+   prints, covers edge to edge, landscape pages on landscape pages, 300 dpi pixels untouched.
+   The `.docx` is written directly (`coloring/books.py`, zip + XML), so no extra Python library.
 
 **https://vanessasbooks.ivns.lab** (just type `vanessasbooks.ivns.lab`; http redirects to https).
 Internal only: 10.3.0.0/16 plus one shared password. Fallback by IP: `http://10.3.1.240:8090/`.
@@ -44,6 +50,7 @@ browser ──> nginx :443 vanessasbooks.ivns.lab / :8090 (10.3.0.0/16 only, min
   ```
   characters/<slug>/{meta.json, sheet.png, crops/NN.png}   (+ _archived/)
   pages/<id>/{meta.json, raw.png, page.png, page.pdf, thumb.png}   (+ _archived/)
+  books/<id>/{meta.json, book.docx}   (book.docx = the last download; + _archived/)
   loras/cbk_<slug>.safetensors
   train/{datasets,configs,output}/
   ```

@@ -124,6 +124,28 @@
   .details .line { display: flex; gap: 8px; } .details input { flex: 1; padding: 7px 10px; }
   .details button { padding: 7px 12px; }
   .oldpage { font-size: 12px; color: var(--warn); }
+  .bookline { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .bookline input { flex: 1 1 260px; width: auto; }
+  .linkish { border: 0; background: none; color: var(--accent); padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
+  .bookhead .linkish { margin-bottom: 4px; }
+  .bookpages { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .bpage { background: var(--card); border: 2px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .bpage.on { border-color: var(--accent); background: var(--accent-soft); }
+  .bpage.dup { border-color: var(--bad); }
+  .bpage .img { background: #fff; aspect-ratio: 8.5/11; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .bpage .img.land { aspect-ratio: 11/8.5; }
+  .bpage img { max-width: 100%; max-height: 100%; }
+  .bpage .body { padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+  .bpage .pick-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .bpage .pick-row label { margin: 0; display: flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+  .bpage .num { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+  .bpage .num input { width: 64px; padding: 5px 6px; text-align: center; font-weight: 700; }
+  .bpage.dup .num input { border-color: var(--bad); color: var(--bad); }
+  .bpage .warn { color: var(--bad); font-size: 12px; }
+  .strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; min-height: 40px; }
+  .strip figure { margin: 0; flex: 0 0 auto; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .strip img { height: 76px; display: block; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  .bookcard .meta { color: var(--muted); font-size: 14px; }
   @media (max-width: 700px) { header { flex-wrap: wrap; gap: 8px; } header .brand img { height: 48px; }
                               header h1 small { display: none; } main { padding: 16px 12px 48px; } }
 </style>
@@ -145,6 +167,7 @@
   <nav>
     <button data-tab="make" class="on" data-i18n="tabMake">Crear página</button>
     <button data-tab="pages" data-i18n="tabPages">Mis páginas</button>
+    <button data-tab="books" data-i18n="tabBooks">Libros</button>
     <button data-tab="chars" data-i18n="tabChars">Personajes</button>
   </nav>
   <div class="spacer"></div>
@@ -185,6 +208,40 @@
     <select id="pfilter"><option value="all" data-i18n="fAll"></option><option value="unrated" data-i18n="fUnrated"></option>
       <option value="good" data-i18n="fGood"></option><option value="bad" data-i18n="fBad"></option></select></div>
   <div id="gallery" class="gallery"></div>
+</section>
+
+<section id="tab-books">
+  <div id="bookHome">
+    <div class="card">
+      <h2 data-i18n="bookNewTitle">Crear un libro</h2>
+      <p class="hint" data-i18n="bookHint"></p>
+      <form id="bookForm" class="bookline">
+        <input id="bookName" type="text" maxlength="80" data-i18n-ph="bookNamePh" required>
+        <button class="primary" type="submit" data-i18n="bookCreate">Crear libro</button>
+      </form>
+      <span id="bookMsg" class="msg"></span>
+    </div>
+    <h2 class="sub" data-i18n="myBooks">Mis libros</h2>
+    <div id="bookList" class="chars"></div>
+  </div>
+  <div id="bookEdit" hidden>
+    <div class="card bookhead">
+      <button class="linkish" id="bookBack" data-i18n="back"></button>
+      <label for="bookTitle" data-i18n="bookNameLabel">Nombre del libro</label>
+      <div class="bookline"><input id="bookTitle" type="text" maxlength="80"><span id="bookSaved" class="msg"></span></div>
+      <label data-i18n="bookOrder">Orden del libro</label>
+      <div id="bookStrip" class="strip"></div>
+      <div class="actions">
+        <button class="primary" id="bookProduce" data-i18n="produce">Producir documento</button>
+        <button class="secondary" id="bookRenumber" data-i18n="renumber"></button>
+        <span id="bookEditMsg" class="msg"></span>
+        <span style="flex:1"></span>
+        <button class="danger" id="bookRemove" data-i18n="remove">Quitar</button>
+      </div>
+    </div>
+    <h2 class="sub" data-i18n="bookChoose">Páginas buenas</h2>
+    <div id="bookPages" class="bookpages"></div>
+  </div>
 </section>
 
 <section id="tab-chars">
@@ -335,6 +392,24 @@ const I18N = {
     suggest: name => `¿Dibujar siempre a ${name} con esto? Puedes cambiar el texto antes de aceptar.`,
     oldPage: "Esta página se dibujó antes del último entrenamiento, así que tu comentario no cambia nada. Pulsa Repetir para ver cómo sale ahora.",
     confirmGroup: n => `¿Entrenar al grupo ${n} otra vez? Tarda unas 3 horas.`,
+    tabBooks: "Libros", bookNewTitle: "Crear un libro",
+    bookHint: "Ponle nombre al libro y ábrelo. Ahí marcas las páginas 👍 Buenas que van en el libro; cada una recibe un número de página que puedes cambiar para poner el orden. Al final pulsa “Producir documento” y se baja el libro en Word (.docx), una imagen por página.",
+    bookNamePh: "Camino Boricua – Tomo 1", bookCreate: "Crear libro", myBooks: "Mis libros",
+    noBooks: "Todavía no hay libros. Crea uno arriba.",
+    bookPagesN: n => `${n} página${n === 1 ? "" : "s"}`, bookChanged: d => `Cambiado el ${d}`, open: "Abrir",
+    back: "← Mis libros", bookNameLabel: "Nombre del libro", bookOrder: "Orden del libro",
+    bookChoose: "Páginas 👍 Buenas: marca las que van en el libro y ponles número",
+    inBook: "En el libro", pageNo: "Página nº", renumber: "Numerar 1, 2, 3…",
+    produce: "Producir documento", producing: "Preparando el documento… (puede tardar un poco)",
+    produced: f => `Listo: se bajó “${f}”.`,
+    saving: "Guardando…", savedOk: "Guardado ✓", stripEmpty: "Todavía no hay páginas marcadas.",
+    dupNumbers: list => `Hay páginas con el mismo número (${list}). Cambia uno.`,
+    badNumber: "Cada página marcada necesita un número de página (1 o más).",
+    pickPages: "Marca al menos una página para el libro.",
+    noGood: "Todavía no hay páginas marcadas 👍 Buena. Márcalas en “Mis páginas” y vuelve aquí.",
+    notGoodNow: "Ya no está marcada como Buena (sigue en el libro mientras esté marcada aquí).",
+    gone: "Esta página ya no existe; desmárcala.", needName: "Ponle un nombre al libro.",
+    confirmBookRemove: n => `¿Quitar el libro “${n}”? Se guarda en el archivo del NAS; las páginas no se tocan.`,
   },
   en: {
     brandTitle: "Vanessa's Coloring Books", brandSub: "Puerto Rican Animals & Lore",
@@ -415,6 +490,24 @@ const I18N = {
     suggest: name => `Always draw ${name} with this? You can change the text before accepting.`,
     oldPage: "This page was drawn before the latest training, so this feedback changes nothing. Press Redo to see how it comes out now.",
     confirmGroup: n => `Train the group ${n} again? It takes about 3 hours.`,
+    tabBooks: "Books", bookNewTitle: "Make a book",
+    bookHint: "Name the book and open it. There you tick the 👍 Good pages that go in it; each one gets a page number you can change to set the order. Then press “Produce document” to download the book as Word (.docx), one picture per page.",
+    bookNamePh: "Camino Boricua – Volume 1", bookCreate: "Create book", myBooks: "My books",
+    noBooks: "No books yet. Make one above.",
+    bookPagesN: n => `${n} page${n === 1 ? "" : "s"}`, bookChanged: d => `Changed ${d}`, open: "Open",
+    back: "← My books", bookNameLabel: "Book name", bookOrder: "Book order",
+    bookChoose: "👍 Good pages: tick the ones that go in the book and number them",
+    inBook: "In the book", pageNo: "Page no.", renumber: "Number 1, 2, 3…",
+    produce: "Produce document", producing: "Preparing the document… (can take a moment)",
+    produced: f => `Done: “${f}” downloaded.`,
+    saving: "Saving…", savedOk: "Saved ✓", stripEmpty: "No pages ticked yet.",
+    dupNumbers: list => `Some pages have the same number (${list}). Change one.`,
+    badNumber: "Every ticked page needs a page number (1 or more).",
+    pickPages: "Tick at least one page for the book.",
+    noGood: "No pages are marked 👍 Good yet. Mark them under “My pages” and come back.",
+    notGoodNow: "No longer marked Good (stays in the book while ticked here).",
+    gone: "This page no longer exists; untick it.", needName: "Give the book a name.",
+    confirmBookRemove: n => `Remove the book “${n}”? It is kept in the archive on the NAS; the pages are not touched.`,
   },
 };
 let lang = "es";
@@ -432,7 +525,7 @@ function applyLang() {
 document.querySelectorAll("[data-lang-toggle]").forEach(b => b.onclick = () => {
   lang = lang === "es" ? "en" : "es";
   try { localStorage.setItem("lang", lang); } catch {}
-  applyLang(); drawChars(); drawPick(); drawPages(); drawStatus(); drawGroupNote(); drawGroups();
+  applyLang(); drawChars(); drawPick(); drawPages(); drawStatus(); drawGroupNote(); drawGroups(); drawBooks();
 });
 applyLang();
 
@@ -475,6 +568,7 @@ $("#logout").onclick = async () => { await api("/api/logout", {method: "POST"}).
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "books") loadBooks();
 });
 
 async function refresh() {
@@ -761,6 +855,155 @@ function drawGroups() {
     b.disabled = true; try { await api(`/api/casts/${b.dataset.gtrain}/train`, {method: "POST"}); } catch (err) { alert(err.message); } refresh();
   });
 }
+
+// --- books: tick good pages, number them, download the book as .docx -------------------
+let bookList = [], book = null, bookCands = [], bookSel = new Map(), bookSaveT = null;
+
+async function loadBooks() {
+  try { [bookList, bookCands] = await Promise.all([api("/api/books"), api("/api/books/pages")]); } catch { return; }
+  if (book && !bookList.some(b => b.id === book.id)) book = null;
+  drawBooks();
+}
+
+function drawBooks() {
+  if (book) { drawBookEdit(); return; }
+  $("#bookHome").hidden = false; $("#bookEdit").hidden = true;
+  $("#bookList").innerHTML = bookList.length ? bookList.map(b => `<div class="card bookcard">
+      <div class="char-head"><h3>${esc(b.name)}</h3><span class="badge">${t("bookPagesN", b.items.length)}</span></div>
+      <div class="meta">${t("bookChanged", dateStr(b.updated))}</div>
+      <div class="actions"><button class="primary" data-bopen="${b.id}">${t("open")}</button></div></div>`).join("")
+    : `<div class="empty card">${t("noBooks")}</div>`;
+  $("#bookList").querySelectorAll("[data-bopen]").forEach(x => x.onclick = () => openBook(x.dataset.bopen));
+}
+
+function openBook(id) {
+  book = bookList.find(b => b.id === id); if (!book) return;
+  bookSel = new Map(book.items.map(it => [it.page, String(it.n)]));
+  $("#bookTitle").value = book.name; $("#bookSaved").textContent = ""; $("#bookEditMsg").textContent = "";
+  drawBookEdit(); window.scrollTo(0, 0);
+}
+
+// Numbers she typed: n -> how many pages have it (blank or not a whole number = invalid).
+const bookNums = () => [...bookSel.values()].map(v => /^\s*\d{1,3}\s*$/.test(v) && +v >= 1 ? +v : null);
+function bookDups() {
+  const c = {}; bookNums().forEach(n => { if (n) c[n] = (c[n] || 0) + 1; });
+  return new Set(Object.keys(c).filter(k => c[k] > 1).map(Number));
+}
+function bookProblem() {
+  if (bookNums().some(n => n === null)) return t("badNumber");
+  const d = [...bookDups()].sort((a, b) => a - b);
+  return d.length ? t("dupNumbers", d.join(", ")) : "";
+}
+const nextBookNum = () => Math.max(0, ...bookNums().map(n => n || 0)) + 1;
+
+function drawBookEdit() {
+  $("#bookHome").hidden = true; $("#bookEdit").hidden = false;
+  const candIds = new Set(bookCands.map(p => p.id));
+  // Pages ticked earlier that are no longer good (or are gone) stay visible so she can untick them.
+  const extra = [...bookSel.keys()].filter(id => !candIds.has(id)).map(id => {
+    const p = pages.find(x => x.id === id);
+    return p ? {...p, _state: "notgood"} : {id, scene: "", names: [], _state: "gone"};
+  });
+  const all = [...extra, ...bookCands], dups = bookDups();
+  $("#bookPages").innerHTML = !all.length ? `<div class="empty card" style="grid-column:1/-1">${t("noGood")}</div>`
+    : all.map(p => {
+      const on = bookSel.has(p.id), n = bookSel.get(p.id) ?? "";
+      const img = p._state === "gone" ? "" : `<img loading="lazy" src="/api/pages/${p.id}/thumb" alt="">`;
+      return `<div class="bpage ${on ? "on" : ""} ${on && dups.has(+n) ? "dup" : ""}" data-bp="${p.id}">
+        <div class="img ${p.orientation === "landscape" ? "land" : ""}" data-btoggle="${p.id}">${img}</div>
+        <div class="body">
+          <div class="pick-row"><label><input type="checkbox" data-bcheck="${p.id}" ${on ? "checked" : ""}> ${t("inBook")}</label>
+            ${on ? `<span class="num">${t("pageNo")} <input type="number" min="1" max="999" inputmode="numeric" data-bnum="${p.id}" value="${esc(n)}" aria-label="${t("pageNo")}"></span>` : ""}</div>
+          <div>${p.kind === "cover" ? `<span class="tag">${t("cover")}</span>` : ""}${esc(p.scene || "")}</div>
+          <div class="hint" style="margin:0">${esc((p.names || []).join(", "))}</div>
+          ${p._state === "notgood" ? `<div class="warn">${t("notGoodNow")}</div>` : ""}${p._state === "gone" ? `<div class="warn">${t("gone")}</div>` : ""}
+        </div></div>`;
+    }).join("");
+  const toggle = (id, on) => {
+    on ? bookSel.set(id, String(nextBookNum())) : bookSel.delete(id);
+    drawBookEdit(); saveBookSoon();
+    if (on) $(`[data-bnum="${id}"]`)?.select();
+  };
+  $("#bookPages").querySelectorAll("[data-bcheck]").forEach(i => i.onchange = () => toggle(i.dataset.bcheck, i.checked));
+  $("#bookPages").querySelectorAll("[data-btoggle]").forEach(el => el.onclick = () => toggle(el.dataset.btoggle, !bookSel.has(el.dataset.btoggle)));
+  $("#bookPages").querySelectorAll("[data-bnum]").forEach(i => i.oninput = () => {
+    bookSel.set(i.dataset.bnum, i.value);
+    const d = bookDups();               // no redraw while she types: keep the focus
+    document.querySelectorAll("#bookPages .bpage").forEach(el => {
+      const v = bookSel.get(el.dataset.bp); el.classList.toggle("dup", v !== undefined && d.has(+v));
+    });
+    drawBookStrip(); saveBookSoon();
+  });
+  drawBookStrip();
+}
+
+function drawBookStrip() {
+  const items = [...bookSel.entries()].filter(([, v]) => /^\s*\d+\s*$/.test(v)).sort((a, b) => +a[1] - +b[1]);
+  $("#bookStrip").innerHTML = items.length ? items.map(([id, n]) =>
+    `<figure><img src="/api/pages/${id}/thumb" alt=""><figcaption>${esc(String(+n))}</figcaption></figure>`).join("")
+    : `<span class="hint">${t("stripEmpty")}</span>`;
+}
+
+function saveBookSoon() {
+  clearTimeout(bookSaveT); bookSaveT = null;
+  const err = bookProblem(), msg = $("#bookEditMsg");
+  msg.className = err ? "msg err" : "msg"; msg.textContent = err;
+  if (err) { $("#bookSaved").textContent = ""; return; }
+  $("#bookSaved").className = "msg"; $("#bookSaved").textContent = t("saving");
+  bookSaveT = setTimeout(saveBook, 600);
+}
+
+async function saveBook() {
+  clearTimeout(bookSaveT); bookSaveT = null;
+  if (!book || bookProblem()) return false;
+  const name = $("#bookTitle").value.trim(), saved = $("#bookSaved");
+  if (!name) { saved.className = "msg err"; saved.textContent = t("needName"); return false; }
+  const items = [...bookSel.entries()].map(([page, n]) => ({page, n: parseInt(n, 10)}));
+  try {
+    book = await api(`/api/books/${book.id}`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name, items})});
+    const i = bookList.findIndex(b => b.id === book.id); if (i >= 0) bookList[i] = book;
+    saved.className = "msg ok"; saved.textContent = t("savedOk"); return true;
+  } catch (err) { saved.className = "msg err"; saved.textContent = err.message; return false; }
+}
+
+$("#bookForm").onsubmit = async e => {
+  e.preventDefault(); const msg = $("#bookMsg"); msg.className = "msg"; msg.textContent = "";
+  try {
+    const b = await api("/api/books", json({name: $("#bookName").value.trim()}));
+    $("#bookName").value = ""; await loadBooks(); openBook(b.id);
+  } catch (err) { msg.className = "msg err"; msg.textContent = err.message; }
+};
+$("#bookTitle").oninput = saveBookSoon;
+$("#bookBack").onclick = async () => { if (bookSaveT) await saveBook(); book = null; loadBooks(); };
+$("#bookRenumber").onclick = () => {      // keep her order, close the gaps: 1, 2, 3…
+  const order = [...bookSel.entries()].sort((a, b) => (parseInt(a[1], 10) || 1e9) - (parseInt(b[1], 10) || 1e9));
+  order.forEach(([id], i) => bookSel.set(id, String(i + 1)));
+  drawBookEdit(); saveBookSoon();
+};
+$("#bookRemove").onclick = async () => {
+  if (!confirm(t("confirmBookRemove", book.name))) return;
+  try { await api(`/api/books/${book.id}`, {method: "DELETE"}); book = null; loadBooks(); } catch (err) { alert(err.message); }
+};
+$("#bookProduce").onclick = async () => {
+  const msg = $("#bookEditMsg"), btn = $("#bookProduce");
+  const fail = text => { msg.className = "msg err"; msg.textContent = text; };
+  if (!bookSel.size) return fail(t("pickPages"));
+  if (bookProblem()) return fail(bookProblem());
+  if (!(await saveBook())) return;
+  btn.disabled = true; msg.className = "msg"; msg.textContent = t("producing");
+  try {
+    const res = await fetch(`/api/books/${book.id}/docx`, {credentials: "same-origin"});
+    if (res.status === 401) { showLogin(); return; }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(typeof d.detail === "string" ? d.detail : "something went wrong"); }
+    const blob = await res.blob();
+    const m = (res.headers.get("Content-Disposition") || "").match(/filename\*=UTF-8''([^;]+)/);
+    const fname = m ? decodeURIComponent(m[1]) : "libro.docx";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    msg.className = "msg ok"; msg.textContent = t("produced", fname);
+  } catch (err) { fail(err.message); }
+  btn.disabled = false;
+};
 
 $("#addForm").onsubmit = async e => {
   e.preventDefault(); const msg = $("#addMsg"); msg.className = "msg"; msg.textContent = t("uploading"); $("#addBtn").disabled = true;

@@ -31,7 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from . import config, feedback, page, store
+from . import books, config, feedback, page, store
 from .reader import read_sheet
 from .sheet import split_sheet
 from .translate import details_to_english, scene_to_english, suggest_detail
@@ -689,6 +689,100 @@ def remove_page(page_id: str):
     dst.parent.mkdir(exist_ok=True)
     src.rename(dst)
     return {"ok": True}
+
+
+# --- books: chosen good pages, in her order, as a Word document -----------------------
+
+class BookCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+
+
+class BookItem(BaseModel):
+    page: str = Field(..., max_length=40)
+    n: int = Field(..., ge=1, le=999)            # her page number in the book
+
+
+class BookUpdate(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=80)
+    items: list[BookItem] = Field(default_factory=list, max_length=books.MAX_ITEMS)
+
+
+def _book(book_id: str) -> dict:
+    try:
+        m = books.get_book(book_id)
+    except ValueError:
+        m = None
+    if not m:
+        raise HTTPException(404, "no such book")
+    return m
+
+
+@app.get("/api/books", dependencies=[Depends(require_login)])
+def list_books():
+    return books.list_books()
+
+
+@app.post("/api/books", dependencies=[Depends(require_login)])
+def create_book(body: BookCreate):
+    if not body.name.strip():
+        raise HTTPException(400, "give the book a name")
+    return books.new_book(body.name)
+
+
+@app.get("/api/books/pages", dependencies=[Depends(require_login)])
+def book_candidates():
+    """Every page she marked good: what a book can be made of."""
+    return [{k: p.get(k) for k in ("id", "scene", "names", "kind", "orientation", "created")}
+            for p in books.good_pages()]
+
+
+@app.put("/api/books/{book_id}", dependencies=[Depends(require_login)])
+def update_book(book_id: str, body: BookUpdate):
+    m = _book(book_id)
+    if body.name is not None:
+        if not body.name.strip():
+            raise HTTPException(400, "give the book a name")
+        m["name"] = body.name.strip()
+    seen_pages, seen_n = set(), set()
+    for it in body.items:
+        if not store.PAGE_ID_RE.match(it.page):
+            raise HTTPException(400, "bad page id")
+        if it.page in seen_pages:
+            raise HTTPException(400, "a page is in the book twice")
+        if it.n in seen_n:
+            raise HTTPException(400, f"two pages have number {it.n}")
+        seen_pages.add(it.page); seen_n.add(it.n)
+    m["items"] = [{"page": it.page, "n": it.n} for it in body.items]
+    books.save_book(m)
+    return m
+
+
+@app.delete("/api/books/{book_id}", dependencies=[Depends(require_login)])
+def remove_book(book_id: str):
+    _book(book_id)
+    books.archive_book(book_id)
+    return {"ok": True}
+
+
+@app.get("/api/books/{book_id}/docx", dependencies=[Depends(require_login)])
+def book_docx(book_id: str):
+    m = _book(book_id)
+    if not m["items"]:
+        raise HTTPException(400, "tick at least one page for the book")
+    pages, missing = books.ordered_pages(m)
+    if missing:
+        raise HTTPException(409, f"{len(missing)} chosen page(s) are no longer available; untick them first")
+    data = books.build_docx(m["name"], pages)
+    out = books.book_dir(book_id) / "book.docx"          # a copy on the NAS too
+    tmp = out.with_suffix(".docx.tmp")
+    tmp.write_bytes(data)
+    tmp.replace(out)
+    from urllib.parse import quote
+    fname = books.filename(m["name"])
+    ascii_name = fname.encode("ascii", "ignore").decode() or "libro.docx"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(fname)}",
+                             "Cache-Control": "no-store"})
 
 
 # --- page shell ------------------------------------------------------------------
